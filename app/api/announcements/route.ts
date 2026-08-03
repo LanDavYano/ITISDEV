@@ -74,6 +74,14 @@ export async function POST(req: NextRequest) {
       action: "create",
     })
 
+    // Push it into every other user's notification bell.
+    const { notifyAllOfAnnouncement } = await import("@/lib/notifications")
+    await notifyAllOfAnnouncement({
+      announcement,
+      actor: { id: session.user.id },
+      action: "create",
+    })
+
     return NextResponse.json({ announcement }, { status: 201 })
   } catch (error: any) {
     return NextResponse.json(

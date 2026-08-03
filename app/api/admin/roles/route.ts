@@ -5,6 +5,10 @@ import { authOptions } from "@/lib/auth"
 export async function GET() {
   const session = await getServerSession(authOptions)
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  // Org role structure — admin-level read (feeds the member add/edit modals).
+  if ((session.user.roleLevel ?? 1) < 2) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+  }
 
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports

@@ -56,7 +56,18 @@ const EvaluationCycle =
 
 let indexSyncPromise = null
 
-async function ensureIndexes() {
+/**
+ * Build the partial unique index above (the schema sets autoIndex:false, so it
+ * is not created automatically). Memoized — the real work happens once per
+ * process; later callers get the settled promise.
+ *
+ * NOTE: this must NOT be named `ensureIndexes`. Mongoose defines its own
+ * `Model.ensureIndexes()` static, and `Model.syncIndexes()` calls it
+ * internally — so a same-named override makes syncIndexes() await the very
+ * promise it is trying to settle, deadlocking forever and silently leaving the
+ * index unbuilt.
+ */
+async function syncPeriodIndexes() {
   if (!indexSyncPromise) {
     indexSyncPromise = EvaluationCycle.syncIndexes().catch((error) => {
       indexSyncPromise = null
@@ -67,7 +78,7 @@ async function ensureIndexes() {
   return indexSyncPromise
 }
 
-EvaluationCycle.ensureIndexes = ensureIndexes
+EvaluationCycle.syncPeriodIndexes = syncPeriodIndexes
 
 module.exports = EvaluationCycle
 module.exports.MONTHS = MONTHS

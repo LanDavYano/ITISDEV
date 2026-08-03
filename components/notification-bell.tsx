@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { Bell, X, CheckCheck, CalendarClock, AlertTriangle, Lock, Info, CheckCircle2 } from "lucide-react"
+import { Bell, X, CheckCheck, CalendarClock, AlertTriangle, Lock, Info, CheckCircle2, Megaphone } from "lucide-react"
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -15,14 +15,17 @@ interface Cycle {
   isArchived: boolean
 }
 
-// A real, persisted notification (e.g. a member telling their team leader
-// they've completed a deliverable/meeting) from GET /api/notifications.
+// A real, persisted notification from GET /api/notifications — either a member
+// telling their team leader they've completed a deliverable/meeting, or a
+// system announcement fanned out to everyone.
 interface RealNotification {
   _id: string
-  itemType: "deliverable" | "meeting"
-  itemName: string
-  periodMonth: string
-  periodYear: number
+  type?: "deliverable-item" | "announcement"
+  itemType: "deliverable" | "meeting" | null
+  itemName: string | null
+  periodMonth: string | null
+  periodYear: number | null
+  title: string | null
   message: string
   read: boolean
   createdAt: string
@@ -30,7 +33,7 @@ interface RealNotification {
 
 interface AppNotification {
   id: string
-  type: "info" | "warning" | "urgent" | "locked" | "done"
+  type: "info" | "warning" | "urgent" | "locked" | "done" | "announcement"
   title: string
   message: string
   icon: React.ReactNode
@@ -154,6 +157,7 @@ const TYPE_STYLES: Record<AppNotification["type"], string> = {
   urgent:  "bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800 text-red-700 dark:text-red-300",
   locked:  "bg-gray-50 dark:bg-gray-800/60 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400",
   done:    "bg-emerald-50 dark:bg-emerald-900/20 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300",
+  announcement: "bg-violet-50 dark:bg-violet-900/20 border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300",
 }
 
 const BADGE_STYLES: Record<AppNotification["type"], string> = {
@@ -162,6 +166,7 @@ const BADGE_STYLES: Record<AppNotification["type"], string> = {
   urgent:  "bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300",
   locked:  "bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400",
   done:    "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300",
+  announcement: "bg-violet-100 dark:bg-violet-900/40 text-violet-700 dark:text-violet-300",
 }
 
 const BADGE_LABEL: Record<AppNotification["type"], string> = {
@@ -170,6 +175,7 @@ const BADGE_LABEL: Record<AppNotification["type"], string> = {
   urgent:  "Urgent",
   locked:  "Locked",
   done:    "Team",
+  announcement: "Announcement",
 }
 
 // ── Component ──────────────────────────────────────────────────────────────────
@@ -207,15 +213,29 @@ export default function NotificationBell() {
     return () => document.removeEventListener("mousedown", handler)
   }, [])
 
-  const realAsApp: AppNotification[] = realNotifications.map((n) => ({
-    id: `real-${n._id}`,
-    type: "done",
-    title: n.itemType === "deliverable" ? "Deliverable Update" : "Meeting Update",
-    message: n.message,
-    icon: <CheckCircle2 className="w-4 h-4" />,
-    source: "real",
-    read: n.read,
-  }))
+  const realAsApp: AppNotification[] = realNotifications.map((n) => {
+    // Rows written before announcements shared this collection have no `type`.
+    if (n.type === "announcement") {
+      return {
+        id: `real-${n._id}`,
+        type: "announcement" as const,
+        title: n.title ?? "New Announcement",
+        message: n.message,
+        icon: <Megaphone className="w-4 h-4" />,
+        source: "real" as const,
+        read: n.read,
+      }
+    }
+    return {
+      id: `real-${n._id}`,
+      type: "done" as const,
+      title: n.itemType === "deliverable" ? "Deliverable Update" : "Meeting Update",
+      message: n.message,
+      icon: <CheckCircle2 className="w-4 h-4" />,
+      source: "real" as const,
+      read: n.read,
+    }
+  })
 
   const cycleAsApp: AppNotification[] = (cycle !== undefined ? buildNotifications(cycle) : []).map(
     (n) => ({ ...n, source: "cycle" as const })
@@ -259,7 +279,12 @@ export default function NotificationBell() {
   }
 
   return (
-    <div ref={dropdownRef} className="relative">
+    // `notification-bell-root` is a styling hook, not a cosmetic class: the
+    // admin console's scoped CSS reset (.aiesec-admin-root *) zeroes margin and
+    // padding at the same specificity as Tailwind's utilities, and wins on
+    // source order. It opts this subtree out so the bell renders identically
+    // everywhere. Don't rename without updating STYLES in app/admin/page.tsx.
+    <div ref={dropdownRef} className="notification-bell-root relative">
       {/* ── Bell Button ── */}
       <button
         id="notification-bell-btn"

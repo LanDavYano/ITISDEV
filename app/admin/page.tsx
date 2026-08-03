@@ -147,7 +147,13 @@ const STYLES = `
   --warning-yellow: #f59e0b;
   --shadow-main: 0 2px 10px rgba(0,0,0,0.03);
 }
-.aiesec-admin-root * { margin:0; padding:0; box-sizing:border-box; }
+/* Scoped reset. It deliberately skips the shared NotificationBell subtree:
+   this rule and Tailwind's utilities have identical specificity (0,1,0), and
+   this <style> block is injected after Tailwind's sheet, so it would otherwise
+   win on source order and flatten every px-*/py-*/mt-* inside the bell —
+   leaving it cramped and clipping its text. Tailwind's preflight already
+   applies box-sizing:border-box globally, so the bell keeps that regardless. */
+.aiesec-admin-root *:not(.notification-bell-root):not(.notification-bell-root *) { margin:0; padding:0; box-sizing:border-box; }
 .aiesec-admin-root { font-family:'Inter',sans-serif; color:var(--text-color); background:var(--bg-main); }
 .admin-app { display:flex; height:100vh; }
 .admin-sidebar { width:260px; background:var(--sidebar-bg); border-right:1px solid var(--border-color); display:flex; flex-direction:column; justify-content:space-between; padding:24px; flex-shrink:0; }
@@ -1257,6 +1263,121 @@ function ProbationReasonModal({ member, onClose, onSubmit, showToast }: Probatio
   );
 }
 
+// ─── CycleRolloverModal ────────────────────────────────────────────────────────
+
+const CYCLE_MONTHS = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
+
+/** The period immediately after the given one, rolling December → January. */
+function nextCyclePeriod(periodMonth: string, periodYear: number) {
+  const index = CYCLE_MONTHS.indexOf(periodMonth);
+  if (index === -1) return null;
+  return index === 11
+    ? { periodMonth: CYCLE_MONTHS[0], periodYear: periodYear + 1 }
+    : { periodMonth: CYCLE_MONTHS[index + 1], periodYear };
+}
+
+/** Last calendar day of the given period at 11:59 PM local time. */
+function defaultDeadlineFor(periodMonth: string, periodYear: number) {
+  const index = CYCLE_MONTHS.indexOf(periodMonth);
+  if (index === -1) return "";
+  // Day 0 of the following month = last day of this one (handles leap years).
+  const lastDay = new Date(periodYear, index + 1, 0, 23, 59, 0, 0);
+  const localDate = new Date(lastDay.getTime() - lastDay.getTimezoneOffset() * 60000);
+  return localDate.toISOString().slice(0, 16);
+}
+
+interface CycleRolloverModalProps {
+  currentCycle: Cycle;
+  onClose: () => void;
+  onConfirm: (submissionDeadline: string) => Promise<void>;
+  showToast: (msg: string, type: "success" | "error") => void;
+}
+
+function CycleRolloverModal({ currentCycle, onClose, onConfirm, showToast }: CycleRolloverModalProps) {
+  const target = nextCyclePeriod(currentCycle.periodMonth, currentCycle.periodYear);
+  const [deadline, setDeadline] = useState(() =>
+    target ? defaultDeadlineFor(target.periodMonth, target.periodYear) : ""
+  );
+  const [saving, setSaving] = useState(false);
+
+  if (!target) return null;
+
+  const handleConfirm = async () => {
+    if (!deadline) {
+      showToast("Set a submission deadline for the new cycle.", "error");
+      return;
+    }
+    if (new Date(deadline) <= new Date()) {
+      showToast("The new deadline must be in the future.", "error");
+      return;
+    }
+    setSaving(true);
+    try {
+      await onConfirm(new Date(deadline).toISOString());
+      onClose();
+    } catch {
+      /* already surfaced as a toast — stay open so the deadline isn't retyped */
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="modal-box" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-title">Close &amp; Open Next Cycle</div>
+
+        <div style={{ display: "flex", alignItems: "center", gap: 12, margin: "4px 0 16px" }}>
+          <div style={{ flex: 1, padding: "10px 12px", borderRadius: 8, background: "var(--bg-subtle, #f5f5f5)" }}>
+            <div style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: 0.5, color: "var(--text-sub)" }}>
+              Closing &amp; archiving
+            </div>
+            <div style={{ fontWeight: 700, marginTop: 2 }}>
+              {currentCycle.periodMonth} {currentCycle.periodYear}
+            </div>
+          </div>
+          <span style={{ fontSize: 18, color: "var(--text-sub)" }}>→</span>
+          <div style={{ flex: 1, padding: "10px 12px", borderRadius: 8, background: "var(--bg-subtle, #f5f5f5)" }}>
+            <div style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: 0.5, color: "var(--text-sub)" }}>
+              Opening
+            </div>
+            <div style={{ fontWeight: 700, marginTop: 2 }}>
+              {target.periodMonth} {target.periodYear}
+            </div>
+          </div>
+        </div>
+
+        <div className="form-field">
+          <label htmlFor="rollover-deadline">Submission deadline for {target.periodMonth}</label>
+          <input
+            id="rollover-deadline"
+            type="datetime-local"
+            value={deadline}
+            autoFocus
+            onChange={(e) => setDeadline(e.target.value)}
+          />
+        </div>
+
+        <p style={{ fontSize: 12, color: "var(--text-sub)", marginTop: 4, lineHeight: 1.5 }}>
+          {currentCycle.periodMonth} will be archived immediately, so it can no longer be
+          extended or re-opened. Members will see the {target.periodMonth} cycle on their
+          dashboard as soon as it opens.
+        </p>
+
+        <div className="modal-actions">
+          <button className="btn-action secondary" onClick={onClose}>Cancel</button>
+          <button className="btn-action primary" onClick={handleConfirm} disabled={saving}>
+            {saving ? "Rolling over…" : `Open ${target.periodMonth} Cycle`}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ─── Main page ────────────────────────────────────────────────────────────────
 
 type AdminTab = "dashboard" | "members" | "kpi" | "departments" | "announcements" | "deadline" | "activity" | "data-import";
@@ -1334,6 +1455,7 @@ export default function AdminPage() {
   const [editingSubDept, setEditingSubDept] = useState<SubDepartmentItem | null>(null);
   const [deadlineInput, setDeadlineInput] = useState("");
   const [deadlineActionBusy, setDeadlineActionBusy] = useState(false);
+  const [showRolloverModal, setShowRolloverModal] = useState(false);
 
   const isAdmin = (session?.user as any)?.roleLevel >= 3;
   const myRoleLevel = (session?.user as any)?.roleLevel ?? 1;
@@ -1545,6 +1667,34 @@ export default function AdminPage() {
       fetchAnnouncements();
     } catch (err: unknown) {
       showToast((err as Error).message, "error");
+    }
+  };
+
+  // Archive the lapsed cycle and open the next month's in one step, so the org
+  // is never left sitting with no open cycle between periods.
+  const handleRollover = async (submissionDeadline: string) => {
+    setDeadlineActionBusy(true);
+    try {
+      const res = await fetch("/api/cycles/rollover", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ submissionDeadline }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Unable to roll over to the next cycle.");
+
+      setCurrentCycle(data.cycle);
+      showToast(data.message ?? "Rolled over to the next cycle.", "success");
+      // The new cycle changes everything downstream — submissions roster,
+      // per-member scores and the dashboard counters all key off the period.
+      fetchCycleAndPerf();
+      fetchStats();
+      fetchSubmissions();
+    } catch (err: unknown) {
+      showToast((err as Error).message, "error");
+      throw err; // keeps the modal open so the entered deadline isn't lost
+    } finally {
+      setDeadlineActionBusy(false);
     }
   };
 
@@ -1848,6 +1998,14 @@ export default function AdminPage() {
           member={probationTarget}
           onClose={() => setProbationTarget(null)}
           onSubmit={(reason) => submitProbation(probationTarget, "set", reason)}
+          showToast={showToast}
+        />
+      )}
+      {showRolloverModal && currentCycle && (
+        <CycleRolloverModal
+          currentCycle={currentCycle}
+          onClose={() => setShowRolloverModal(false)}
+          onConfirm={handleRollover}
           showToast={showToast}
         />
       )}
@@ -2221,14 +2379,14 @@ export default function AdminPage() {
                       <button
                         className="btn-action primary"
                         onClick={() => handleDeadlineAction("update")}
-                        disabled={deadlineActionBusy || !currentCycle}
+                        disabled={!isAdmin || deadlineActionBusy || !currentCycle}
                       >
                         {deadlineActionBusy ? "Saving…" : "Save Deadline"}
                       </button>
                       <button
                         className="btn-action secondary"
                         onClick={() => handleDeadlineAction("extend")}
-                        disabled={deadlineActionBusy || !currentCycle || !currentCycle.canExtend}
+                        disabled={!isAdmin || deadlineActionBusy || !currentCycle || !currentCycle.canExtend}
                       >
                         Extend Deadline
                       </button>
@@ -2238,18 +2396,45 @@ export default function AdminPage() {
                       <button
                         className="btn-action secondary"
                         onClick={() => handleDeadlineAction("open")}
-                        disabled={deadlineActionBusy || !currentCycle || currentCycle.isOpen}
+                        disabled={!isAdmin || deadlineActionBusy || !currentCycle || currentCycle.isOpen}
                       >
                         Re-open Cycle
                       </button>
                       <button
                         className="btn-action primary"
                         onClick={() => handleDeadlineAction("close")}
-                        disabled={deadlineActionBusy || !currentCycle || !currentCycle.isOpen}
+                        disabled={!isAdmin || deadlineActionBusy || !currentCycle || !currentCycle.isOpen}
                       >
                         Close Cycle
                       </button>
                     </div>
+
+                    {/* Rolling forward: archive the lapsed period and open the
+                        next one, instead of leaving the org with no open cycle. */}
+                    <div style={{ marginTop: 16, paddingTop: 16, borderTop: "1px solid var(--border-color)" }}>
+                      <button
+                        className="btn-action primary"
+                        style={{ width: "100%" }}
+                        onClick={() => setShowRolloverModal(true)}
+                        disabled={!isAdmin || deadlineActionBusy || !currentCycle || currentCycle.isOpen}
+                      >
+                        Close &amp; Open Next Cycle
+                      </button>
+                      <p style={{ fontSize: 12, color: "var(--text-sub)", marginTop: 8, lineHeight: 1.5 }}>
+                        {currentCycle && currentCycle.isOpen
+                          ? "Available once the current cycle reaches its deadline or is closed."
+                          : currentCycle
+                            ? `Archives ${currentCycle.periodMonth} ${currentCycle.periodYear} and opens the next month for submissions.`
+                            : "No cycle to roll over from yet."}
+                      </p>
+                    </div>
+
+                    {!isAdmin && (
+                      <p style={{ fontSize: 12, color: "var(--text-sub)", marginTop: 12 }}>
+                        Cycle controls are managed by Performance Managers. You can review the
+                        current cycle and its deadline here, but not change them.
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>

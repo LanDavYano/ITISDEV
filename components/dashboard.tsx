@@ -6,8 +6,8 @@ import { useSession } from 'next-auth/react';
 import { voluntaryLogout } from '@/lib/logout';
 import NotificationBell from '@/components/notification-bell';
 import {
-  LayoutDashboard, Globe, ListChecks, MessageSquare, FileText,
-  Settings, HelpCircle, Search, Plus, Tag, Clock,
+  LayoutDashboard, ListChecks, MessageSquare, FileText,
+  Settings, Search, Plus, Tag, Clock,
   BarChart3, ChevronDown, Check, X, AlertCircle,
   User as UserIcon, LogOut, Users, CheckCircle2, Timer, CalendarClock,
 } from 'lucide-react';
@@ -60,15 +60,13 @@ interface DashboardProps {
 const NAV_ITEMS = [
   { label: 'LC Dashboard',      Icon: LayoutDashboard, href: '/dashboard' },
   { label: 'Rating Submission', Icon: ListChecks,      href: '/performance' },
-  { label: 'EXPA Leads',        Icon: Globe,           href: '/expa-leads' },
   { label: 'My Deliverables',   Icon: ListChecks,      href: '/my-task' },
   { label: 'EB Updates',        Icon: MessageSquare,   href: '/chats' },
   { label: 'Toolkits & Hub',    Icon: FileText,        href: '/documents' },
 ];
 
 const BOTTOM_NAV = [
-  { label: 'Settings',       Icon: Settings,   href: '/profile' },
-  { label: 'Global Support', Icon: HelpCircle, href: '/support', badge: 2 },
+  { label: 'Settings', Icon: Settings, href: '/profile' },
 ];
 
 const STATUS_STYLES: Record<Deliverable['status'], string> = {
@@ -337,7 +335,7 @@ const Dashboard: React.FC<DashboardProps> = ({ dashData }) => {
 
         {/* Bottom nav */}
         <div className="px-3 py-4 border-t border-gray-200 dark:border-gray-800 space-y-0.5">
-          {BOTTOM_NAV.map(({ label, Icon, href, badge }) => (
+          {BOTTOM_NAV.map(({ label, Icon, href }) => (
             <button
               key={href}
               onClick={() => handleNav(href)}
@@ -345,11 +343,6 @@ const Dashboard: React.FC<DashboardProps> = ({ dashData }) => {
             >
               <Icon className="w-4 h-4 flex-shrink-0" />
               {label}
-              {badge && badge > 0 && (
-                <span className="ml-auto text-xs px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 font-semibold">
-                  {badge}
-                </span>
-              )}
             </button>
           ))}
         </div>
@@ -378,6 +371,13 @@ const Dashboard: React.FC<DashboardProps> = ({ dashData }) => {
           </div>
 
           <div className="flex items-center gap-4">
+            <button
+              onClick={() => handleNav('/my-task')}
+              className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-4 py-2 rounded-xl shadow-sm transition-colors"
+            >
+              <ListChecks className="w-4 h-4" />
+              Check Deliverables
+            </button>
             <NotificationBell />
 
             {/* Profile dropdown */}

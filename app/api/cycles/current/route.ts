@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server"
+import { getServerSession } from "next-auth"
+import { authOptions } from "@/lib/auth"
 
-// This handler takes no request argument and reads no cookies/headers, so Next
-// would otherwise statically prerender it at build time — freezing the "current
-// cycle" (and its isOpen/canExtend flags) to whatever was in the DB when the
-// build ran, and running the auto-archive updateMany only once at build time.
-// Every other route here is dynamic by virtue of calling getServerSession.
+// Belt-and-braces: the session check below already forces this route dynamic,
+// but without it Next statically prerenders the handler at build time —
+// freezing the "current cycle" (and its isOpen/canExtend flags) to whatever
+// was in the DB when the build ran, and running the auto-archive updateMany
+// only once at build time.
 export const dynamic = "force-dynamic"
 
 const MS_3_DAYS = 3 * 24 * 60 * 60 * 1000
@@ -45,6 +47,11 @@ function canExtendCycle(cycle: any) {
 // cycle overall if none are open — see getCurrentCycle() in lib/performance.ts
 export async function GET() {
   try {
+    // Any signed-in role: members need the cycle banner on /performance, and
+    // team leaders/admins need it on /admin. Read-only — no role gate.
+    const session = await getServerSession(authOptions)
+    if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { connectDB } = require("@/database/db")
     // eslint-disable-next-line @typescript-eslint/no-require-imports

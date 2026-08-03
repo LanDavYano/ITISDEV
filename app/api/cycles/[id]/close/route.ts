@@ -18,6 +18,10 @@ export async function PATCH(_: Request, { params }: { params: { id: string } }) 
   try {
     const session = await getServerSession(authOptions)
     if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    // Cycle lifecycle is a Performance Manager (roleLevel 3) responsibility.
+    if ((session.user.roleLevel ?? 1) < 3) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+    }
 
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { connectDB } = require("@/database/db")

@@ -64,7 +64,9 @@ export async function POST(req: NextRequest) {
       role: role._id,
     })
 
-    const res = NextResponse.json(
+    // No session cookie is set here — the user signs in through NextAuth
+    // (see lib/auth.ts), which owns the only session cookie in the app.
+    return NextResponse.json(
       {
         message: "Account created successfully.",
         userType: resolvedType,
@@ -72,21 +74,6 @@ export async function POST(req: NextRequest) {
       },
       { status: 201 }
     )
-
-    // Set a simple auth cookie so subsequent requests know who is logged in
-    const sessionPayload = encodeURIComponent(JSON.stringify({
-      userId: String(user._id),
-      userType: resolvedType,
-      email: user.email,
-      name: `${user.firstName} ${user.lastName}`,
-    }))
-    res.cookies.set("auth_session", sessionPayload, {
-      path: "/",
-      maxAge: 60 * 60 * 24 * 7, // 7 days
-      sameSite: "lax",
-    })
-
-    return res
   } catch (err: any) {
     console.error("[register]", err)
     if (err.code === 11000) {

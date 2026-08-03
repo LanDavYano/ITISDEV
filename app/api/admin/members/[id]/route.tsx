@@ -32,6 +32,10 @@ export async function GET(
     if (!session?.user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+    // Exposes another member's email, ID number and birthdate — admin-level read.
+    if ((session.user.roleLevel ?? 1) < 2) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
 
     const { connectDB, User } = require("@/database");
     await connectDB();

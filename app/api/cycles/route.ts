@@ -38,6 +38,14 @@ function canExtendCycle(cycle: any) {
 
 export async function GET() {
   try {
+    // Cycle history exposes createdBy names/emails — admin-level read (2+),
+    // matching /api/admin/submissions and /api/admin/activity.
+    const session = await getServerSession(authOptions)
+    if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    if ((session.user.roleLevel ?? 1) < 2) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+    }
+
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { connectDB } = require("@/database/db")
     // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -84,6 +92,10 @@ export async function POST(req: NextRequest) {
   try {
     const session = await getServerSession(authOptions)
     if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    // Cycle lifecycle is a Performance Manager (roleLevel 3) responsibility.
+    if ((session.user.roleLevel ?? 1) < 3) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+    }
 
     const { periodMonth, periodYear, submissionDeadline } = await req.json()
 
@@ -98,6 +110,14 @@ export async function POST(req: NextRequest) {
     const EvaluationCycle = require("@/database/EvaluationCycle")
 
     await connectDB()
+
+    // The schema sets autoIndex:false, so the partial unique index on
+    // {periodYear, periodMonth} where isArchived:false only exists once this
+    // runs — and without it the 11000 handler below can never fire.
+    // Memoized, so the real work happens once per process.
+    await EvaluationCycle.syncPeriodIndexes().catch((err: unknown) => {
+      console.warn("[cycles] index sync failed, relying on the explicit conflict check:", err)
+    })
 
     const existingCycle = await EvaluationCycle.findOne({
       periodMonth,

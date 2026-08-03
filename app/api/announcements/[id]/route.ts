@@ -68,6 +68,17 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
       changes,
     })
 
+    // Only re-notify when the text users actually read has changed — an expiry
+    // tweak isn't worth pinging the whole org about.
+    if (changes.some((c) => c.field === "title" || c.field === "content")) {
+      const { notifyAllOfAnnouncement } = await import("@/lib/notifications")
+      await notifyAllOfAnnouncement({
+        announcement,
+        actor: { id: session.user.id },
+        action: "edit",
+      })
+    }
+
     return NextResponse.json({ announcement })
   } catch (error: any) {
     return NextResponse.json(

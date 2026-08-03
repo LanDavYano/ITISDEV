@@ -21,11 +21,9 @@ export const config = {
   matcher: [
     '/dashboard/:path*',
     '/my-task/:path*',
-    '/projects/:path*',
     '/people/:path*',
     '/chats/:path*',
     '/documents/:path*',
-    '/receipts/:path*',
     '/performance/:path*',
     '/team/:path*',
     '/admin/:path*',
