@@ -1604,6 +1604,12 @@ export default function AdminPage() {
   useEffect(() => {
     if (status === "unauthenticated") router.push("/login");
     if (status === "authenticated") {
+      // Level 1 members have no business in the admin console — same guard the
+      // sibling admin pages (/admin/reports, /admin/submissions/[id]) already use.
+      if (myRoleLevel < 2) {
+        router.push("/dashboard");
+        return;
+      }
       fetchMembers();
       fetchStats();
       fetchCycleAndPerf();
@@ -1614,7 +1620,7 @@ export default function AdminPage() {
       fetchAnnouncements();
       fetchActivity("All", true);
     }
-  }, [status, router, fetchMembers, fetchStats, fetchCycleAndPerf, fetchSubmissions, fetchKpis, fetchDepartments, fetchSubDepartments, fetchAnnouncements, fetchActivity]);
+  }, [status, myRoleLevel, router, fetchMembers, fetchStats, fetchCycleAndPerf, fetchSubmissions, fetchKpis, fetchDepartments, fetchSubDepartments, fetchAnnouncements, fetchActivity]);
 
   // Real-time activity feed: refetch when the filter changes, and poll while
   // the tab is open so actions from other devices/sessions appear live.

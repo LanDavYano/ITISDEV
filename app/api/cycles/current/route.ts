@@ -1,5 +1,12 @@
 import { NextResponse } from "next/server"
 
+// This handler takes no request argument and reads no cookies/headers, so Next
+// would otherwise statically prerender it at build time — freezing the "current
+// cycle" (and its isOpen/canExtend flags) to whatever was in the DB when the
+// build ran, and running the auto-archive updateMany only once at build time.
+// Every other route here is dynamic by virtue of calling getServerSession.
+export const dynamic = "force-dynamic"
+
 const MS_3_DAYS = 3 * 24 * 60 * 60 * 1000
 const MONTHS = [
   "January", "February", "March", "April", "May", "June",
