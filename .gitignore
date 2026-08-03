@@ -1,1 +1,18 @@
 node_modules
+.next
+.env
+.env.*
+!.env.example
+out
+build
+dist
+.vercel
+*.log
+
+# Build artifacts
+tsconfig.tsbuildinfo
+*.tsbuildinfo
+
+# OS junk
+.DS_Store
+Thumbs.db
