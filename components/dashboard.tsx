@@ -176,17 +176,22 @@ const MoSChart: React.FC<{ bars: ChartBar[] }> = ({ bars }) => {
   );
 };
 
-// Placeholder chart bars until historical data is wired up
-const PLACEHOLDER_BARS: ChartBar[] = (() => {
+const MONTH_ABBRS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const MONTH_NAMES = [
+  'January','February','March','April','May','June',
+  'July','August','September','October','November','December',
+];
+
+/** Build 12 empty bars for a given year */
+function buildEmptyBars(year: number): ChartBar[] {
   const now = new Date();
-  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-  return months.map((month, i) => ({
+  return MONTH_ABBRS.map((month, i) => ({
     month,
-    value: i < now.getMonth() ? Math.floor(Math.random() * 8) + 2 : null,
+    value: null,
     max: 10,
-    isCurrent: i === now.getMonth(),
+    isCurrent: year === now.getFullYear() && i === now.getMonth(),
   }));
-})();
+}
 
 // ── Main Component ────────────────────────────────────────────────────────────
 
@@ -200,6 +205,40 @@ const Dashboard: React.FC<DashboardProps> = ({ dashData }) => {
   const [profileOpen, setProfileOpen] = useState(false);
   const [imgError, setImgError] = useState(false);
   const profileRef = useRef<HTMLDivElement>(null);
+
+  // ── Historical Performance Chart ────────────────────────────────────────────
+  const currentYear = new Date().getFullYear();
+  const [chartYear, setChartYear] = useState(currentYear);
+  const [availableYears, setAvailableYears] = useState<number[]>([currentYear]);
+  const [historyBars, setHistoryBars] = useState<ChartBar[]>(buildEmptyBars(currentYear));
+  const [chartLoading, setChartLoading] = useState(true);
+
+  useEffect(() => {
+    setChartLoading(true);
+    fetch(`/api/performance/history?limit=36&year=${chartYear}`)
+      .then((r) => r.json())
+      .then((data: { history?: any[]; years?: number[]; error?: string }) => {
+        if (data.error || !data.history) return;
+
+        // Keep the full list of years for the year picker
+        if (data.years && data.years.length > 0) {
+          setAvailableYears(data.years);
+        }
+
+        // Build 12 bars and fill in values from real records
+        const bars = buildEmptyBars(chartYear);
+        data.history.forEach((rec) => {
+          const monthIdx = MONTH_NAMES.indexOf(rec.periodMonth);
+          if (monthIdx === -1) return;
+          // Use personalRating (0-10 scale) as the bar value
+          const rating = typeof rec.personalRating === 'number' ? rec.personalRating : null;
+          bars[monthIdx] = { ...bars[monthIdx], value: rating };
+        });
+        setHistoryBars(bars);
+      })
+      .catch(console.error)
+      .finally(() => setChartLoading(false));
+  }, [chartYear]);
 
   useEffect(() => {
     const handleClick = (e: MouseEvent) => {
@@ -652,19 +691,31 @@ const Dashboard: React.FC<DashboardProps> = ({ dashData }) => {
               </div>
             )}
 
-            {/* ── MoS Chart (placeholder until historical data is wired) ── */}
+            {/* ── MoS Chart (live data from /api/performance/history) ── */}
             <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-3xl p-6 shadow-sm">
               <div className="flex items-center justify-between mb-1">
                 <h3 className="font-bold text-gray-900 dark:text-white flex items-center gap-2">
                   <BarChart3 className="w-4 h-4 text-gray-400" />
                   MoS Achievement Trend
                 </h3>
-                <span className="text-xs text-gray-400 dark:text-gray-500 border border-gray-200 dark:border-gray-700 px-3 py-1.5 rounded-lg">
-                  {new Date().getFullYear()}
-                </span>
+                {/* Year picker */}
+                <select
+                  value={chartYear}
+                  onChange={(e) => setChartYear(Number(e.target.value))}
+                  className="text-xs text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-1.5 rounded-lg outline-none cursor-pointer hover:border-gray-400 dark:hover:border-gray-500 transition-colors"
+                  aria-label="Select year for performance chart"
+                >
+                  {availableYears.map((y) => (
+                    <option key={y} value={y}>{y}</option>
+                  ))}
+                </select>
               </div>
-              <p className="text-xs text-gray-400 dark:text-gray-500 mb-2">Historical chart coming soon</p>
-              <MoSChart bars={PLACEHOLDER_BARS} />
+              <p className="text-xs text-gray-400 dark:text-gray-500 mb-2">
+                {chartLoading
+                  ? 'Loading performance data…'
+                  : `Personal rating per month · ${chartYear} (scale 0–10)`}
+              </p>
+              <MoSChart bars={historyBars} />
             </div>
 
             {/* ── Deliverables (empty state until /my-task is the source) ── */}
