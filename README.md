@@ -10,7 +10,6 @@ Initial repo for all ITISDEV deliverables
 
 
 # Tech Stack
-- JavaScript
 - TypeScript
 - Next.js
 - MongoDB
