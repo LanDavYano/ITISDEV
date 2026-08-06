@@ -8,7 +8,7 @@ import { voluntaryLogout } from "@/lib/logout"
 import { ThemeToggle } from "@/components/theme-toggle"
 import NotificationBell from "@/components/notification-bell"
 import {
-  LayoutDashboard, ListChecks, MessageSquare, FileText,
+  LayoutDashboard, ListChecks,
   Settings, Search,
   User, LogOut,
 } from "lucide-react"
@@ -17,8 +17,6 @@ const NAV_ITEMS = [
   { label: "LC Dashboard",      Icon: LayoutDashboard, href: "/dashboard" },
   { label: "Rating Submission", Icon: ListChecks,      href: "/performance" },
   { label: "My Deliverables",   Icon: ListChecks,      href: "/my-task" },
-  { label: "EB Updates",        Icon: MessageSquare,   href: "/chats" },
-  { label: "Toolkits & Hub",    Icon: FileText,        href: "/documents" },
 ]
 
 const BOTTOM_NAV = [

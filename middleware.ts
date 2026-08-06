@@ -22,8 +22,6 @@ export const config = {
     '/dashboard/:path*',
     '/my-task/:path*',
     '/people/:path*',
-    '/chats/:path*',
-    '/documents/:path*',
     '/performance/:path*',
     '/team/:path*',
     '/admin/:path*',
