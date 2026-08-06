@@ -145,12 +145,15 @@ const DeliverableItem: React.FC<{ item: Deliverable; onToggle: (id: string) => v
 );
 
 const MoSChart: React.FC<{ bars: ChartBar[] }> = ({ bars }) => {
-  const max = Math.max(...bars.map((b) => b.max));
+  const max = Math.max(...bars.map((b) => b.max)) || 1;
   return (
     <div className="flex items-end gap-3 h-44 pt-6">
       {bars.map((bar) => {
         const isEmpty = bar.value === null;
-        const heightPct = isEmpty ? 8 : Math.round(((bar.value ?? 0) / max) * 100);
+        // Clamp so an out-of-range rating can never overflow the chart container.
+        const heightPct = isEmpty
+          ? 8
+          : Math.min(100, Math.max(0, Math.round(((bar.value ?? 0) / max) * 100)));
         return (
           <div key={bar.month} className="flex-1 flex flex-col items-center gap-2 h-full justify-end group">
             <span className="text-xs font-bold text-gray-400 dark:text-gray-500 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -182,13 +185,19 @@ const MONTH_NAMES = [
   'July','August','September','October','November','December',
 ];
 
+/**
+ * PerformanceRecord.personalRating is stored on a 0–100 scale
+ * (see database/PerformanceRecord.js), matching the admin submission views.
+ */
+const RATING_MAX = 100;
+
 /** Build 12 empty bars for a given year */
 function buildEmptyBars(year: number): ChartBar[] {
   const now = new Date();
   return MONTH_ABBRS.map((month, i) => ({
     month,
     value: null,
-    max: 10,
+    max: RATING_MAX,
     isCurrent: year === now.getFullYear() && i === now.getMonth(),
   }));
 }
@@ -230,7 +239,7 @@ const Dashboard: React.FC<DashboardProps> = ({ dashData }) => {
         data.history.forEach((rec) => {
           const monthIdx = MONTH_NAMES.indexOf(rec.periodMonth);
           if (monthIdx === -1) return;
-          // Use personalRating (0-10 scale) as the bar value
+          // Use personalRating (0–100 scale) as the bar value
           const rating = typeof rec.personalRating === 'number' ? rec.personalRating : null;
           bars[monthIdx] = { ...bars[monthIdx], value: rating };
         });
@@ -713,7 +722,7 @@ const Dashboard: React.FC<DashboardProps> = ({ dashData }) => {
               <p className="text-xs text-gray-400 dark:text-gray-500 mb-2">
                 {chartLoading
                   ? 'Loading performance data…'
-                  : `Personal rating per month · ${chartYear} (scale 0–10)`}
+                  : `Personal rating per month · ${chartYear} (scale 0–${RATING_MAX})`}
               </p>
               <MoSChart bars={historyBars} />
             </div>

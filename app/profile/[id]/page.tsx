@@ -14,6 +14,12 @@ const MONTH_NAMES = [
   'July','August','September','October','November','December',
 ]
 
+/**
+ * PerformanceRecord.personalRating is stored on a 0–100 scale
+ * (see database/PerformanceRecord.js), matching the admin submission views.
+ */
+const RATING_MAX = 100
+
 interface MemberProfile {
   _id: string
   firstName: string
@@ -26,6 +32,31 @@ interface MemberProfile {
   idNumber?: string
   birthdate?: string
   isProbationary?: boolean
+}
+
+/**
+ * The two profile endpoints return different shapes:
+ *   /api/users/profile        — refs already flattened to display strings
+ *   /api/admin/members/[id]   — refs populated as objects ({ title }, { name })
+ * Normalise both to flat strings so they can never be rendered as React children.
+ */
+function normaliseMember(raw: any): MemberProfile {
+  const name = (v: any): string | undefined =>
+    !v ? undefined : typeof v === "string" ? v : (v.title ?? v.name ?? undefined)
+
+  return {
+    _id: (raw._id ?? raw.id ?? "").toString(),
+    firstName: raw.firstName ?? "",
+    lastName: raw.lastName ?? "",
+    email: raw.email ?? "",
+    profilePicture: raw.profilePicture,
+    role: name(raw.role),
+    department: name(raw.department),
+    subDepartment: name(raw.subDepartment),
+    idNumber: raw.idNumber,
+    birthdate: raw.birthdate,
+    isProbationary: raw.isProbationary ?? false,
+  }
 }
 
 interface HistoryRecord {
@@ -53,18 +84,21 @@ function buildEmptyBars(year: number): ChartBar[] {
   return MONTH_ABBRS.map((month, i) => ({
     month,
     value: null,
-    max: 10,
+    max: RATING_MAX,
     isCurrent: year === now.getFullYear() && i === now.getMonth(),
   }))
 }
 
 const MoSChart: React.FC<{ bars: ChartBar[] }> = ({ bars }) => {
-  const max = Math.max(...bars.map((b) => b.max))
+  const max = Math.max(...bars.map((b) => b.max)) || 1
   return (
     <div className="flex items-end gap-3 h-44 pt-6">
       {bars.map((bar) => {
         const isEmpty = bar.value === null
-        const heightPct = isEmpty ? 8 : Math.round(((bar.value ?? 0) / max) * 100)
+        // Clamp so an out-of-range rating can never overflow the chart container.
+        const heightPct = isEmpty
+          ? 8
+          : Math.min(100, Math.max(0, Math.round(((bar.value ?? 0) / max) * 100)))
         return (
           <div key={bar.month} className="flex-1 flex flex-col items-center gap-2 h-full justify-end group">
             <span className="text-xs font-bold text-gray-400 dark:text-gray-500 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -111,24 +145,39 @@ export default function ProfileDetailPage() {
 
   // ── Fetch member profile from DB ──────────────────────────────────
   useEffect(() => {
-    if (!memberId) return
+    if (!memberId || status === 'loading') return
     setLoadingMember(true)
     setMemberError(null)
-    fetch(`/api/admin/members/${memberId}`)
-      .then((r) => {
-        if (!r.ok) throw new Error(`HTTP ${r.status}`)
+
+    // Own profile works for every role via the self endpoint; viewing someone
+    // else needs the admin/TL read (roleLevel >= 2).
+    const isOwnProfile = session?.user?.id === memberId
+    const memberUrl = isOwnProfile
+      ? '/api/users/profile'
+      : `/api/admin/members/${memberId}`
+
+    fetch(memberUrl)
+      .then(async (r) => {
+        if (!r.ok) {
+          const body = await r.json().catch(() => ({}))
+          throw new Error(body.error ?? `HTTP ${r.status}`)
+        }
         return r.json()
       })
       .then((data) => {
-        // API returns { member: {...} }
-        setMember(data.member ?? data)
+        // /api/admin/members/[id] wraps in { member }, /api/users/profile does not.
+        setMember(normaliseMember(data.member ?? data))
       })
       .catch((err) => {
         console.error('[profile/[id]] fetch member:', err)
-        setMemberError("Could not load this member's profile.")
+        setMemberError(
+          err.message === 'Forbidden'
+            ? "You don't have permission to view this member's profile."
+            : "Could not load this member's profile."
+        )
       })
       .finally(() => setLoadingMember(false))
-  }, [memberId])
+  }, [memberId, session?.user?.id, status])
 
   // ── Fetch performance history per year ───────────────────────────
   useEffect(() => {
@@ -294,7 +343,7 @@ export default function ProfileDetailPage() {
         <p className="text-xs text-gray-400 dark:text-gray-500 mb-2">
           {chartLoading
             ? 'Loading performance data…'
-            : `Personal rating per month · ${chartYear} (scale 0–10)`}
+            : `Personal rating per month · ${chartYear} (scale 0–${RATING_MAX})`}
         </p>
         <MoSChart bars={historyBars} />
       </div>
