@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
 import {
+
   isCycleOpen,
   getCurrentCycle,
   validateAssignedCounts,
@@ -215,5 +216,130 @@ export async function PATCH(
       { error: error.message || "Failed to assign counts" },
       { status: 500 }
     )
+  }
+}
+
+/**
+ * GET /api/team/records/[userId]
+ *
+ * Returns historical performance records for a specific member.
+ * Used by profile/[id] to power the MoS Achievement Trend chart.
+ *
+ * Access:
+ *   - roleLevel 2 (Team Leader): only their own sub-department.
+ *   - roleLevel >= 3 (EB/Admin): any member.
+ *
+ * Query params:
+ *   year  — filter to a specific year (optional)
+ *   limit — max records (default 36, max 60)
+ */
+export async function GET(
+  req: NextRequest,
+  { params }: { params: { userId: string } }
+) {
+  try {
+    const session = await getServerSession(authOptions)
+    if (!session?.user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    }
+
+    const roleLevel = session.user.roleLevel ?? 1
+    if (roleLevel < 2) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+    }
+
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { connectDB, PerformanceRecord, User } = require("@/database")
+    await connectDB()
+
+    // TLs (roleLevel 2) can only view their own sub-department members
+    if (roleLevel === 2) {
+      const me = await User.findById(session.user.id).select("subDepartment").lean() as any
+      const target = await User.findById(params.userId).select("subDepartment").lean() as any
+      if (!target) {
+        return NextResponse.json({ error: "Member not found" }, { status: 404 })
+      }
+      const sameTeam =
+        me?.subDepartment &&
+        target?.subDepartment &&
+        me.subDepartment.toString() === target.subDepartment.toString()
+      if (!sameTeam) {
+        return NextResponse.json(
+          { error: "You can only view records for members in your sub-department." },
+          { status: 403 }
+        )
+      }
+    }
+
+    const { searchParams } = new URL(req.url)
+    const rawLimit = parseInt(searchParams.get("limit") ?? "36", 10)
+    const limit = Math.min(Math.max(1, isNaN(rawLimit) ? 36 : rawLimit), 60)
+    const yearParam = searchParams.get("year")
+    const year = yearParam ? parseInt(yearParam, 10) : null
+
+    const MONTH_ORDER: Record<string, number> = {
+      January: 1, February: 2, March: 3, April: 4,
+      May: 5, June: 6, July: 7, August: 8,
+      September: 9, October: 10, November: 11, December: 12,
+    }
+
+    const query: Record<string, any> = { user: params.userId }
+    if (year && !isNaN(year)) query.periodYear = year
+
+    const records = await PerformanceRecord.find(query)
+      .sort({ periodYear: -1 })
+      .limit(limit)
+      .lean() as any[]
+
+    records.sort((a, b) => {
+      if (b.periodYear !== a.periodYear) return b.periodYear - a.periodYear
+      return (MONTH_ORDER[b.periodMonth] ?? 0) - (MONTH_ORDER[a.periodMonth] ?? 0)
+    })
+
+    const history = records.map((r) => {
+      const delivPct =
+        r.deliverablesAssigned > 0
+          ? Math.round((r.deliverablesAnswered / r.deliverablesAssigned) * 100)
+          : null
+      const meetPct =
+        r.meetingsTotal > 0
+          ? Math.round((r.meetingsAttended / r.meetingsTotal) * 100)
+          : null
+
+      const submitted = !!r.submittedAt
+      const passedKpi =
+        submitted &&
+        (delivPct === null || delivPct >= 70) &&
+        (meetPct === null || meetPct >= 70)
+
+      return {
+        _id: r._id.toString(),
+        periodMonth: r.periodMonth,
+        periodYear: r.periodYear,
+        submittedAt: r.submittedAt ?? null,
+        submitted,
+        passedKpi,
+        deliverablesAssigned: r.deliverablesAssigned,
+        deliverablesAnswered: r.deliverablesAnswered,
+        deliverablesPct: delivPct,
+        meetingsTotal: r.meetingsTotal,
+        meetingsAttended: r.meetingsAttended,
+        meetingsPct: meetPct,
+        personalRating: r.personalRating ?? null,
+        professionalRating: r.professionalRating ?? null,
+        isFlagged: r.isFlagged ?? false,
+      }
+    })
+
+    // Available years for the year-picker UI
+    const allRecords = await PerformanceRecord.find({ user: params.userId })
+      .select("periodYear")
+      .lean() as any[]
+    const years = [...new Set(allRecords.map((r: any) => r.periodYear))].sort((a, b) => b - a)
+
+    return NextResponse.json({ history, years })
+  } catch (err) {
+    console.error("[GET /api/team/records/[userId]]", err)
+    return NextResponse.json({ error: "Failed to fetch records" }, { status: 500 })
   }
 }

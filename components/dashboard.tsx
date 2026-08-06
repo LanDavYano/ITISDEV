@@ -145,12 +145,15 @@ const DeliverableItem: React.FC<{ item: Deliverable; onToggle: (id: string) => v
 );
 
 const MoSChart: React.FC<{ bars: ChartBar[] }> = ({ bars }) => {
-  const max = Math.max(...bars.map((b) => b.max));
+  const max = Math.max(...bars.map((b) => b.max)) || 1;
   return (
     <div className="flex items-end gap-3 h-44 pt-6">
       {bars.map((bar) => {
         const isEmpty = bar.value === null;
-        const heightPct = isEmpty ? 8 : Math.round(((bar.value ?? 0) / max) * 100);
+        // Clamp so an out-of-range rating can never overflow the chart container.
+        const heightPct = isEmpty
+          ? 8
+          : Math.min(100, Math.max(0, Math.round(((bar.value ?? 0) / max) * 100)));
         return (
           <div key={bar.month} className="flex-1 flex flex-col items-center gap-2 h-full justify-end group">
             <span className="text-xs font-bold text-gray-400 dark:text-gray-500 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -176,17 +179,28 @@ const MoSChart: React.FC<{ bars: ChartBar[] }> = ({ bars }) => {
   );
 };
 
-// Placeholder chart bars until historical data is wired up
-const PLACEHOLDER_BARS: ChartBar[] = (() => {
+const MONTH_ABBRS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const MONTH_NAMES = [
+  'January','February','March','April','May','June',
+  'July','August','September','October','November','December',
+];
+
+/**
+ * PerformanceRecord.personalRating is stored on a 0–100 scale
+ * (see database/PerformanceRecord.js), matching the admin submission views.
+ */
+const RATING_MAX = 100;
+
+/** Build 12 empty bars for a given year */
+function buildEmptyBars(year: number): ChartBar[] {
   const now = new Date();
-  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-  return months.map((month, i) => ({
+  return MONTH_ABBRS.map((month, i) => ({
     month,
-    value: i < now.getMonth() ? Math.floor(Math.random() * 8) + 2 : null,
-    max: 10,
-    isCurrent: i === now.getMonth(),
+    value: null,
+    max: RATING_MAX,
+    isCurrent: year === now.getFullYear() && i === now.getMonth(),
   }));
-})();
+}
 
 // ── Main Component ────────────────────────────────────────────────────────────
 
@@ -200,6 +214,40 @@ const Dashboard: React.FC<DashboardProps> = ({ dashData }) => {
   const [profileOpen, setProfileOpen] = useState(false);
   const [imgError, setImgError] = useState(false);
   const profileRef = useRef<HTMLDivElement>(null);
+
+  // ── Historical Performance Chart ────────────────────────────────────────────
+  const currentYear = new Date().getFullYear();
+  const [chartYear, setChartYear] = useState(currentYear);
+  const [availableYears, setAvailableYears] = useState<number[]>([currentYear]);
+  const [historyBars, setHistoryBars] = useState<ChartBar[]>(buildEmptyBars(currentYear));
+  const [chartLoading, setChartLoading] = useState(true);
+
+  useEffect(() => {
+    setChartLoading(true);
+    fetch(`/api/performance/history?limit=36&year=${chartYear}`)
+      .then((r) => r.json())
+      .then((data: { history?: any[]; years?: number[]; error?: string }) => {
+        if (data.error || !data.history) return;
+
+        // Keep the full list of years for the year picker
+        if (data.years && data.years.length > 0) {
+          setAvailableYears(data.years);
+        }
+
+        // Build 12 bars and fill in values from real records
+        const bars = buildEmptyBars(chartYear);
+        data.history.forEach((rec) => {
+          const monthIdx = MONTH_NAMES.indexOf(rec.periodMonth);
+          if (monthIdx === -1) return;
+          // Use personalRating (0–100 scale) as the bar value
+          const rating = typeof rec.personalRating === 'number' ? rec.personalRating : null;
+          bars[monthIdx] = { ...bars[monthIdx], value: rating };
+        });
+        setHistoryBars(bars);
+      })
+      .catch(console.error)
+      .finally(() => setChartLoading(false));
+  }, [chartYear]);
 
   useEffect(() => {
     const handleClick = (e: MouseEvent) => {
@@ -652,19 +700,31 @@ const Dashboard: React.FC<DashboardProps> = ({ dashData }) => {
               </div>
             )}
 
-            {/* ── MoS Chart (placeholder until historical data is wired) ── */}
+            {/* ── MoS Chart (live data from /api/performance/history) ── */}
             <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-3xl p-6 shadow-sm">
               <div className="flex items-center justify-between mb-1">
                 <h3 className="font-bold text-gray-900 dark:text-white flex items-center gap-2">
                   <BarChart3 className="w-4 h-4 text-gray-400" />
                   MoS Achievement Trend
                 </h3>
-                <span className="text-xs text-gray-400 dark:text-gray-500 border border-gray-200 dark:border-gray-700 px-3 py-1.5 rounded-lg">
-                  {new Date().getFullYear()}
-                </span>
+                {/* Year picker */}
+                <select
+                  value={chartYear}
+                  onChange={(e) => setChartYear(Number(e.target.value))}
+                  className="text-xs text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-1.5 rounded-lg outline-none cursor-pointer hover:border-gray-400 dark:hover:border-gray-500 transition-colors"
+                  aria-label="Select year for performance chart"
+                >
+                  {availableYears.map((y) => (
+                    <option key={y} value={y}>{y}</option>
+                  ))}
+                </select>
               </div>
-              <p className="text-xs text-gray-400 dark:text-gray-500 mb-2">Historical chart coming soon</p>
-              <MoSChart bars={PLACEHOLDER_BARS} />
+              <p className="text-xs text-gray-400 dark:text-gray-500 mb-2">
+                {chartLoading
+                  ? 'Loading performance data…'
+                  : `Personal rating per month · ${chartYear} (scale 0–${RATING_MAX})`}
+              </p>
+              <MoSChart bars={historyBars} />
             </div>
 
             {/* ── Deliverables (empty state until /my-task is the source) ── */}
