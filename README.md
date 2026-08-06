@@ -12,7 +12,8 @@ Initial repo for all ITISDEV deliverables
 # Tech Stack
 - TypeScript
 - Next.js
-- MongoDB
+- MongoDB through Mongoose
+- NextAuth
 
 # Instructions to run
 ## Install Database Dependencies 
