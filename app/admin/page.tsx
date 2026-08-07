@@ -105,6 +105,14 @@ interface KpiItem {
   _id?: string;
   name: string;
   weight: number;
+  // Scoring fields owned by KpiConfig. The modal only edits name/weight, but
+  // it has to round-trip these — /api/performance/kpis rejects any entry
+  // missing a valid source or missingPolicy.
+  source: "rating" | "attendance" | "deliverables" | "timeliness" | "manual";
+  required?: boolean;
+  cutoff?: number | null;
+  missingPolicy: "exclude" | "flag" | "default";
+  defaultValue?: number | null;
 }
 
 interface DepartmentItem {
@@ -786,11 +794,22 @@ interface KpiConfigModalProps {
   showToast: (msg: string, type: "success" | "error") => void;
 }
 
+// A KPI the admin creates by hand has no automated data feed behind it, so it
+// scores as "manual" and is excluded until someone enters a value — flagging
+// would mark every member incomplete the moment the KPI is added.
+const NEW_KPI_DEFAULTS = { source: "manual", missingPolicy: "exclude", required: false } as const;
+
+type KpiDraftRow = Omit<KpiItem, "name" | "weight"> & { name: string; weight: string };
+
+function toDraftRow(kpi: KpiItem): KpiDraftRow {
+  return { ...kpi, name: kpi.name, weight: String(kpi.weight) };
+}
+
 function KpiConfigModal({ mode, initialKpis, onClose, onSaved, showToast }: KpiConfigModalProps) {
-  const [draft, setDraft] = useState<{ name: string; weight: string }[]>(() =>
+  const [draft, setDraft] = useState<KpiDraftRow[]>(() =>
     mode === "add"
-      ? [...initialKpis.map((kpi) => ({ name: kpi.name, weight: String(kpi.weight) })), { name: "", weight: "" }]
-      : initialKpis.map((kpi) => ({ name: kpi.name, weight: String(kpi.weight) }))
+      ? [...initialKpis.map(toDraftRow), { ...NEW_KPI_DEFAULTS, name: "", weight: "" }]
+      : initialKpis.map(toDraftRow)
   );
   const [saving, setSaving] = useState(false);
 
@@ -799,11 +818,13 @@ function KpiConfigModal({ mode, initialKpis, onClose, onSaved, showToast }: KpiC
   };
 
   const addRow = () => {
-    setDraft((prev) => [...prev, { name: "", weight: "" }]);
+    setDraft((prev) => [...prev, { ...NEW_KPI_DEFAULTS, name: "", weight: "" }]);
   };
 
   const handleSave = async () => {
-    const trimmed = draft.map((row) => ({ name: row.name.trim(), weight: Number(row.weight) }));
+    // Spread the whole row: source/missingPolicy/cutoff/defaultValue have to
+    // survive the round-trip or the API rejects the payload as invalid.
+    const trimmed = draft.map((row) => ({ ...row, name: row.name.trim(), weight: Number(row.weight) }));
     const invalidNames = trimmed.some((row) => !row.name);
     const invalidWeights = trimmed.some((row) => !Number.isFinite(row.weight) || row.weight <= 0);
     const total = trimmed.reduce((sum, row) => sum + (Number.isFinite(row.weight) ? row.weight : 0), 0);
@@ -846,7 +867,9 @@ function KpiConfigModal({ mode, initialKpis, onClose, onSaved, showToast }: KpiC
         </p>
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           {draft.map((row, index) => (
-            <div key={`${row.name}-${index}`} className="form-row" style={{ marginBottom: 0 }}>
+            {/* Key on index only — keying on row.name remounts the input on
+                every keystroke, which drops focus mid-word. */}
+            <div key={index} className="form-row" style={{ marginBottom: 0 }}>
               <div className="form-field" style={{ marginBottom: 0 }}>
                 <label>KPI Name</label>
                 <input
