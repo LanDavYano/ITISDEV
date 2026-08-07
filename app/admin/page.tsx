@@ -866,9 +866,9 @@ function KpiConfigModal({ mode, initialKpis, onClose, onSaved, showToast }: KpiC
           Update each KPI name and weight. The total must remain 100% before saving.
         </p>
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          {/* Keyed on index only — keying on row.name remounts the input on
+              every keystroke, which drops focus mid-word. */}
           {draft.map((row, index) => (
-            {/* Key on index only — keying on row.name remounts the input on
-                every keystroke, which drops focus mid-word. */}
             <div key={index} className="form-row" style={{ marginBottom: 0 }}>
               <div className="form-field" style={{ marginBottom: 0 }}>
                 <label>KPI Name</label>
