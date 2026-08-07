@@ -7,6 +7,7 @@ import { voluntaryLogout } from "@/lib/logout";
 import AnnouncementsModal from "@/components/announcements-modal";
 import AdminBulkImport from "@/components/admin-bulk-import";
 import NotificationBell from "@/components/notification-bell";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -146,14 +147,93 @@ const STYLES = `
   --success-green: #10b981;
   --warning-yellow: #f59e0b;
   --shadow-main: 0 2px 10px rgba(0,0,0,0.03);
+  --card-bg: #fff;
+  --input-bg: #fff;
+  --hover-bg-secondary: #e5e7eb;
+  --readonly-bg: #f9fafb;
+  --shimmer-base: #f0f0f0;
+  --shimmer-highlight: #e0e0e0;
+  --pill-success-bg: #d1fae5;
+  --pill-success-fg: #065f46;
+  --pill-warning-bg: #fef3c7;
+  --pill-warning-fg: #92400e;
+  --pill-info-bg: #dbeafe;
+  --pill-info-fg: #1e40af;
+  --pill-danger-bg: #fee2e2;
+  --pill-danger-fg: #991b1b;
+  --pill-danger-border: #fca5a5;
+  --pill-warning-border: #fde68a;
+  --primary-border-soft: #c4deff;
+  --tag-blue-bg: #dbeafe;
+  --tag-blue-fg: #1e40af;
+  --tag-green-bg: #d1fae5;
+  --tag-green-fg: #065f46;
+  --tag-amber-bg: #fef3c7;
+  --tag-amber-fg: #92400e;
+  --tag-violet-bg: #ede9fe;
+  --tag-violet-fg: #5b21b6;
+  --tag-pink-bg: #fce7f3;
+  --tag-pink-fg: #9d174d;
+  --tag-sky-bg: #e0f2fe;
+  --tag-sky-fg: #0369a1;
+  --tag-default-bg: #f3f4f6;
+  --tag-default-fg: #374151;
 }
-/* Scoped reset. It deliberately skips the shared NotificationBell subtree:
-   this rule and Tailwind's utilities have identical specificity (0,1,0), and
-   this <style> block is injected after Tailwind's sheet, so it would otherwise
-   win on source order and flatten every px-*/py-*/mt-* inside the bell —
-   leaving it cramped and clipping its text. Tailwind's preflight already
-   applies box-sizing:border-box globally, so the bell keeps that regardless. */
-.aiesec-admin-root *:not(.notification-bell-root):not(.notification-bell-root *) { margin:0; padding:0; box-sizing:border-box; }
+:root.dark {
+  --bg-main: #020817;
+  --sidebar-bg: #0b1220;
+  --active-item-bg: rgba(59,130,246,0.15);
+  --text-color: #f1f5f9;
+  --text-sub: #94a3b8;
+  --border-color: #1e293b;
+  --primary-blue: #3b82f6;
+  --primary-hover: #2563eb;
+  --secondary-bg: #1e293b;
+  --danger-red: #f87171;
+  --danger-hover: #ef4444;
+  --success-green: #34d399;
+  --warning-yellow: #fbbf24;
+  --shadow-main: 0 2px 10px rgba(0,0,0,0.4);
+  --card-bg: #0f172a;
+  --input-bg: #1e293b;
+  --hover-bg-secondary: #334155;
+  --readonly-bg: #1e293b;
+  --shimmer-base: #1e293b;
+  --shimmer-highlight: #334155;
+  --pill-success-bg: rgba(52,211,153,0.15);
+  --pill-success-fg: #6ee7b7;
+  --pill-warning-bg: rgba(251,191,36,0.15);
+  --pill-warning-fg: #fcd34d;
+  --pill-info-bg: rgba(59,130,246,0.15);
+  --pill-info-fg: #93c5fd;
+  --pill-danger-bg: rgba(248,113,113,0.15);
+  --pill-danger-fg: #fca5a5;
+  --pill-danger-border: rgba(248,113,113,0.4);
+  --pill-warning-border: rgba(251,191,36,0.4);
+  --primary-border-soft: rgba(59,130,246,0.4);
+  --tag-blue-bg: rgba(59,130,246,0.15);
+  --tag-blue-fg: #93c5fd;
+  --tag-green-bg: rgba(52,211,153,0.15);
+  --tag-green-fg: #6ee7b7;
+  --tag-amber-bg: rgba(251,191,36,0.15);
+  --tag-amber-fg: #fcd34d;
+  --tag-violet-bg: rgba(167,139,250,0.15);
+  --tag-violet-fg: #c4b5fd;
+  --tag-pink-bg: rgba(244,114,182,0.15);
+  --tag-pink-fg: #f9a8d4;
+  --tag-sky-bg: rgba(56,189,248,0.15);
+  --tag-sky-fg: #7dd3fc;
+  --tag-default-bg: #1e293b;
+  --tag-default-fg: #94a3b8;
+}
+/* Scoped reset. It deliberately skips the shared NotificationBell and
+   ThemeToggle subtrees: this rule and Tailwind's utilities have identical
+   specificity (0,1,0), and this <style> block is injected after Tailwind's
+   sheet, so it would otherwise win on source order and flatten every
+   px-*/py-*/mt-* inside them — leaving them cramped and clipping their
+   content. Tailwind's preflight already applies box-sizing:border-box
+   globally, so they keep that regardless. */
+.aiesec-admin-root *:not(.notification-bell-root):not(.notification-bell-root *):not(.theme-toggle-root):not(.theme-toggle-root *) { margin:0; padding:0; box-sizing:border-box; }
 .aiesec-admin-root { font-family:'Inter',sans-serif; color:var(--text-color); background:var(--bg-main); }
 .admin-app { display:flex; height:100vh; }
 .admin-sidebar { width:260px; background:var(--sidebar-bg); border-right:1px solid var(--border-color); display:flex; flex-direction:column; justify-content:space-between; padding:24px; flex-shrink:0; }
@@ -163,7 +243,7 @@ const STYLES = `
 .menu-item:hover { background:var(--secondary-bg); color:var(--text-color); }
 .menu-item.active { background:var(--active-item-bg); color:var(--primary-blue); font-weight:600; }
 .admin-main { flex-grow:1; overflow-y:auto; display:flex; flex-direction:column; }
-.admin-header { height:70px; display:flex; align-items:center; justify-content:space-between; padding:0 30px; border-bottom:1px solid var(--border-color); background:#fff; flex-shrink:0; }
+.admin-header { height:70px; display:flex; align-items:center; justify-content:space-between; padding:0 30px; border-bottom:1px solid var(--border-color); background:var(--card-bg); flex-shrink:0; }
 .header-search { position:relative; width:350px; }
 .header-search input { width:100%; padding:10px 35px 10px 15px; border-radius:8px; border:1px solid var(--border-color); background:var(--bg-main); font-size:14px; outline:none; }
 .search-kbd { position:absolute; right:12px; top:50%; transform:translateY(-50%); font-size:11px; color:var(--text-sub); background:var(--secondary-bg); padding:3px 6px; border-radius:4px; }
@@ -178,16 +258,16 @@ const STYLES = `
 .btn-action.primary { background:var(--primary-blue); color:#fff; }
 .btn-action.primary:hover { background:var(--primary-hover); }
 .btn-action.secondary { background:var(--secondary-bg); color:var(--text-color); border:1px solid var(--border-color); }
-.btn-action.secondary:hover { background:#e5e7eb; }
+.btn-action.secondary:hover { background:var(--hover-bg-secondary); }
 .full-width { width:100%; margin-top:15px; }
 .body-metrics { display:grid; grid-template-columns:repeat(3,1fr); gap:20px; margin-bottom:30px; }
-.metric-card { background:#fff; padding:24px; border-radius:12px; border:1px solid var(--border-color); box-shadow:var(--shadow-main); }
+.metric-card { background:var(--card-bg); padding:24px; border-radius:12px; border:1px solid var(--border-color); box-shadow:var(--shadow-main); }
 .metric-data { font-size:28px; font-weight:700; margin-bottom:4px; }
 .metric-label { font-size:13px; color:var(--text-sub); }
-.content-table { background:#fff; padding:25px; border-radius:12px; border:1px solid var(--border-color); box-shadow:var(--shadow-main); margin-bottom:20px; }
+.content-table { background:var(--card-bg); padding:25px; border-radius:12px; border:1px solid var(--border-color); box-shadow:var(--shadow-main); margin-bottom:20px; }
 .table-header { display:flex; justify-content:space-between; margin-bottom:20px; align-items:center; }
 .table-title { font-size:18px; font-weight:600; }
-.filter-dropdown { font-size:13px; font-weight:500; border:1px solid var(--border-color); padding:6px 12px; border-radius:6px; cursor:pointer; display:inline-block; margin-left:10px; color:var(--text-color); background:#fff; }
+.filter-dropdown { font-size:13px; font-weight:500; border:1px solid var(--border-color); padding:6px 12px; border-radius:6px; cursor:pointer; display:inline-block; margin-left:10px; color:var(--text-color); background:var(--card-bg); }
 .table-grid-header { display:grid; grid-template-columns:2fr 1.5fr 1fr 1.5fr 1.5fr 1fr; gap:15px; padding-bottom:12px; border-bottom:1px solid var(--border-color); font-size:12px; font-weight:600; color:var(--text-sub); text-transform:uppercase; letter-spacing:0.5px; }
 .table-body { display:flex; flex-direction:column; }
 .table-row-6 { display:grid; grid-template-columns:2fr 1.5fr 1fr 1.5fr 1.5fr 1fr; gap:15px; align-items:center; padding:16px 0; border-bottom:1px solid var(--secondary-bg); transition:opacity 0.3s; }
@@ -213,10 +293,10 @@ const STYLES = `
 .row-actions { display:flex; gap:6px; flex-wrap:wrap; }
 .btn-icon { background:none; border:1px solid var(--border-color); padding:5px 9px; border-radius:6px; font-size:12px; cursor:pointer; font-weight:500; color:var(--text-color); transition:0.2s; white-space:nowrap; }
 .btn-icon:hover { background:var(--secondary-bg); }
-.delete-btn { color:var(--danger-red); border-color:#fca5a5; }
-.delete-btn:hover { background:#fee2e2; border-color:var(--danger-red); }
+.delete-btn { color:var(--danger-red); border-color:var(--pill-danger-border); }
+.delete-btn:hover { background:var(--pill-danger-bg); border-color:var(--danger-red); }
 .content-lower { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
-.widget-card { background:#fff; padding:25px; border-radius:12px; border:1px solid var(--border-color); box-shadow:var(--shadow-main); }
+.widget-card { background:var(--card-bg); padding:25px; border-radius:12px; border:1px solid var(--border-color); box-shadow:var(--shadow-main); }
 .lower-title { font-size:16px; font-weight:600; margin-bottom:8px; }
 .widget-desc { font-size:13px; color:var(--text-sub); margin-bottom:15px; }
 .broadcast-input { width:100%; height:100px; padding:12px; border:1px solid var(--border-color); border-radius:8px; resize:none; font-family:inherit; font-size:14px; outline:none; }
@@ -225,25 +305,25 @@ const STYLES = `
 .dept-list li { display:flex; justify-content:space-between; align-items:center; font-size:14px; font-weight:500; padding:10px 0; border-bottom:1px solid var(--secondary-bg); }
 .dept-list li:last-child { border-bottom:none; }
 .status-pill { font-size:12px; padding:4px 10px; border-radius:12px; font-weight:600; }
-.status-pill.success { background:#d1fae5; color:#065f46; }
-.status-pill.warning { background:#fef3c7; color:#92400e; }
-.status-pill.info { background:#dbeafe; color:#1e40af; }
-.status-pill.danger { background:#fee2e2; color:#991b1b; }
+.status-pill.success { background:var(--pill-success-bg); color:var(--pill-success-fg); }
+.status-pill.warning { background:var(--pill-warning-bg); color:var(--pill-warning-fg); }
+.status-pill.info { background:var(--pill-info-bg); color:var(--pill-info-fg); }
+.status-pill.danger { background:var(--pill-danger-bg); color:var(--pill-danger-fg); }
 .restricted { display:none !important; }
 .disabled-btn { opacity:0.4; cursor:not-allowed !important; pointer-events:none; }
-.loading-shimmer { background:linear-gradient(90deg,#f0f0f0 25%,#e0e0e0 50%,#f0f0f0 75%); background-size:200% 100%; animation:shimmer 1.2s infinite; border-radius:6px; height:20px; }
+.loading-shimmer { background:linear-gradient(90deg,var(--shimmer-base) 25%,var(--shimmer-highlight) 50%,var(--shimmer-base) 75%); background-size:200% 100%; animation:shimmer 1.2s infinite; border-radius:6px; height:20px; }
 @keyframes shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
 .toast { position:fixed; bottom:24px; right:24px; padding:12px 20px; border-radius:8px; font-size:14px; font-weight:500; color:#fff; z-index:9999; animation:slideUp 0.2s ease; }
 .toast.success { background:#10b981; }
 .toast.error { background:#ef4444; }
 @keyframes slideUp { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
 .modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,0.35); display:flex; align-items:center; justify-content:center; z-index:100; }
-.modal-box { background:#fff; border-radius:16px; padding:32px; width:520px; max-width:90vw; box-shadow:0 20px 60px rgba(0,0,0,0.15); }
+.modal-box { background:var(--card-bg); border-radius:16px; padding:32px; width:520px; max-width:90vw; box-shadow:0 20px 60px rgba(0,0,0,0.15); }
 .modal-title { font-size:20px; font-weight:700; margin-bottom:20px; }
 .form-row { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:14px; }
 .form-field { display:flex; flex-direction:column; gap:4px; margin-bottom:14px; }
 .form-field label { font-size:12px; font-weight:600; color:var(--text-sub); text-transform:uppercase; }
-.form-field input, .form-field select, .form-field textarea { padding:9px 12px; border:1px solid var(--border-color); border-radius:8px; font-size:14px; outline:none; font-family:inherit; }
+.form-field input, .form-field select, .form-field textarea { width:100%; min-width:0; padding:9px 12px; border:1px solid var(--border-color); border-radius:8px; font-size:14px; outline:none; font-family:inherit; background:var(--input-bg); color:var(--text-color); }
 .form-field input:focus, .form-field select:focus, .form-field textarea:focus { border-color:var(--primary-blue); }
 .form-field textarea { resize:vertical; min-height:90px; }
 .modal-actions { display:flex; gap:10px; justify-content:flex-end; margin-top:8px; }
@@ -254,7 +334,7 @@ const STYLES = `
 // ─── PerfBar ──────────────────────────────────────────────────────────────────
 
 function PerfBar({ perf, onShowBreakdown }: { perf: PerfSummary | undefined; onShowBreakdown?: () => void }) {
-  if (!perf) return <span style={{ color: "#ccc", fontSize: 13 }}>No submission</span>;
+  if (!perf) return <span style={{ color: "var(--text-sub)", fontSize: 13 }}>No submission</span>;
 
   const score = perf.finalScore;
 
@@ -262,7 +342,7 @@ function PerfBar({ perf, onShowBreakdown }: { perf: PerfSummary | undefined; onS
   // KPI is set to "exclude" on missing data). Distinct from 0%, which is a
   // real, computed low score and should still show as a real score.
   if (score === null) {
-    return <span style={{ color: "red", fontSize: 13 }}>Incomplete</span>;
+    return <span style={{ color: "var(--danger-red)", fontSize: 13 }}>Incomplete</span>;
   }
 
   const fillClass = score >= 70 ? "excellent" : score >= 40 ? "warning" : "danger";
@@ -368,10 +448,10 @@ interface GradeSummary {
 
 function GradeCell({ grade }: { grade: GradeSummary | undefined }) {
   if (!grade || grade.totalCount === 0) {
-    return <span style={{ color: "#ccc", fontSize: 13 }}>No members</span>;
+    return <span style={{ color: "var(--text-sub)", fontSize: 13 }}>No members</span>;
   }
   if (grade.avg === null) {
-    return <span style={{ color: "#999", fontSize: 13 }}>No data yet</span>;
+    return <span style={{ color: "var(--text-sub)", fontSize: 13 }}>No data yet</span>;
   }
 
   const colorVar =
@@ -966,7 +1046,7 @@ function DepartmentModal({ mode, department, members, onClose, onSaved, showToas
         </div>
         <div className="form-field">
           <label>Department Leader</label>
-          <div style={{ padding: "9px 12px", border: "1px solid var(--border-color)", borderRadius: 8, fontSize: 14, color: "#374151", background: "#f9fafb" }}>
+          <div style={{ padding: "9px 12px", border: "1px solid var(--border-color)", borderRadius: 8, fontSize: 14, color: "var(--text-sub)", background: "var(--readonly-bg)" }}>
             {mode === "edit" && department?.deptLeader
               ? `${department.deptLeader.firstName} ${department.deptLeader.lastName}`
               : "Auto-assigned from the matching Leader of Department account"}
@@ -1083,7 +1163,7 @@ function SubDepartmentModal({ mode, subDepartment, departments, members, onClose
           </div>
           <div className="form-field">
             <label>Sub-Department Leader</label>
-            <div style={{ padding: "9px 12px", border: "1px solid var(--border-color)", borderRadius: 8, fontSize: 14, color: "#374151", background: "#f9fafb" }}>
+            <div style={{ padding: "9px 12px", border: "1px solid var(--border-color)", borderRadius: 8, fontSize: 14, color: "var(--text-sub)", background: "var(--readonly-bg)" }}>
               {mode === "edit" && subDepartment?.subDeptLeader
                 ? `${subDepartment.subDeptLeader.firstName} ${subDepartment.subDeptLeader.lastName}`
                 : "Auto-assigned from the matching Team Leader account"}
@@ -2048,7 +2128,7 @@ export default function AdminPage() {
         <nav className="admin-sidebar">
           <div>
             <div className="sidebar-logo">
-              AIESEC <span style={{ fontWeight: 400, fontSize: 14, color: "#666" }}>PM Admin</span>
+              AIESEC <span style={{ fontWeight: 400, fontSize: 14, color: "var(--text-sub)" }}>PM Admin</span>
             </div>
             <ul className="sidebar-menu">
               <li
@@ -2144,7 +2224,7 @@ export default function AdminPage() {
               className="menu-item"
               onClick={() => voluntaryLogout("/")}
             >
-              <span style={{ color: "#ef4444", fontWeight: 600 }}>Log Out</span>
+              <span style={{ color: "var(--danger-red)", fontWeight: 600 }}>Log Out</span>
             </div>
           </div>
         </nav>
@@ -2163,10 +2243,13 @@ export default function AdminPage() {
               <span className="search-kbd">⌘ F</span>
             </div>
             <div className="header-actions">
+              <div className="theme-toggle-root">
+                <ThemeToggle />
+              </div>
               <NotificationBell />
               <div style={{ textAlign: "right", lineHeight: 1.2, fontSize: 13, fontWeight: 500 }}>
                 <div>{session?.user?.name ?? "—"}</div>
-                <div style={{ color: "#777", fontSize: 11 }}>
+                <div style={{ color: "var(--text-sub)", fontSize: 11 }}>
                   {(session?.user as any)?.department ?? "Performance Management"}
                 </div>
               </div>
@@ -2467,12 +2550,12 @@ export default function AdminPage() {
                       </p>
                     </div>
                     <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-                      <select className="filter-dropdown" value={filterDept} onChange={(e) => setFilterDept(e.target.value)} style={{ background: "white" }}>
+                      <select className="filter-dropdown" value={filterDept} onChange={(e) => setFilterDept(e.target.value)} style={{ background: "var(--card-bg)" }}>
                         <option value="All">All Departments</option>
                         <option value="Front Office">Front Office</option>
                         <option value="Back Office">Back Office</option>
                       </select>
-                      <select className="filter-dropdown" value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} style={{ background: "white" }}>
+                      <select className="filter-dropdown" value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} style={{ background: "var(--card-bg)" }}>
                         <option value="All">All Statuses</option>
                         <option value="Submitted">Submitted</option>
                         <option value="Submitted with flags">Flagged</option>
@@ -2486,7 +2569,7 @@ export default function AdminPage() {
                       <div style={{ fontSize: 24, fontWeight: 700, color: "var(--success-green)" }}>{summaryCounts.submitted}</div>
                       <div style={{ fontSize: 12, fontWeight: 500, color: "var(--text-sub)" }}>Submitted</div>
                     </div>
-                    <div style={{ flex: 1, minWidth: 140, textAlign: "center", borderLeft: "1px solid #ddd", borderRight: "1px solid #ddd" }}>
+                    <div style={{ flex: 1, minWidth: 140, textAlign: "center", borderLeft: "1px solid var(--border-color)", borderRight: "1px solid var(--border-color)" }}>
                       <div style={{ fontSize: 24, fontWeight: 700, color: "var(--warning-yellow)" }}>{summaryCounts.flagged}</div>
                       <div style={{ fontSize: 12, fontWeight: 500, color: "var(--text-sub)" }}>Flagged</div>
                     </div>
@@ -2574,7 +2657,7 @@ export default function AdminPage() {
                   <div className="table-header">
                     <h2 className="table-title">
                       All Members{" "}
-                      <span style={{ fontSize: 14, fontWeight: 400, color: "#999" }}>
+                      <span style={{ fontSize: 14, fontWeight: 400, color: "var(--text-sub)" }}>
                         ({filtered.length})
                       </span>
                     </h2>
@@ -2606,7 +2689,7 @@ export default function AdminPage() {
                         </div>
                       ))
                     ) : filtered.length === 0 ? (
-                      <div style={{ padding: "24px 0", color: "#999", fontSize: 14 }}>
+                      <div style={{ padding: "24px 0", color: "var(--text-sub)", fontSize: 14 }}>
                         {search ? "No members match your search." : "No members found."}
                       </div>
                     ) : (
@@ -2622,7 +2705,7 @@ export default function AdminPage() {
                               <div style={{ fontWeight: 600, fontSize: 14, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", display: "flex", alignItems: "center" }}>
                                 {m.firstName} {m.lastName}
                                 {m.isProbationary && (
-                                  <span style={{ fontSize: 9, fontWeight: 700, padding: "2px 6px", background: "#fee2e2", color: "#991b1b", borderRadius: 4, marginLeft: 6 }} title={m.probationReason ?? "Probationary"}>
+                                  <span style={{ fontSize: 9, fontWeight: 700, padding: "2px 6px", background: "var(--pill-danger-bg)", color: "var(--pill-danger-fg)", borderRadius: 4, marginLeft: 6 }} title={m.probationReason ?? "Probationary"}>
                                     PROBATION
                                   </span>
                                 )}
@@ -2642,7 +2725,7 @@ export default function AdminPage() {
                             className="table-cell"
                             style={{
                               fontWeight: m.role?.level === 3 ? 600 : 500,
-                              color: m.role?.level === 3 ? "#037ef3" : m.role?.level === 1 ? "#666" : undefined,
+                              color: m.role?.level === 3 ? "var(--primary-blue)" : m.role?.level === 1 ? "var(--text-sub)" : undefined,
                               fontSize: 13,
                             }}
                           >
@@ -2669,7 +2752,7 @@ export default function AdminPage() {
                                 </div>
                               </>
                             ) : (
-                              <span style={{ color: "#ccc", fontSize: 13 }}>No active cycle</span>
+                              <span style={{ color: "var(--text-sub)", fontSize: 13 }}>No active cycle</span>
                             )}
                           </div>
 
@@ -2688,7 +2771,7 @@ export default function AdminPage() {
                             </button>
                             <button
                               className={`btn-icon${!isAdmin ? " disabled-btn" : ""}`}
-                              style={{ color: isAdmin ? "#037ef3" : undefined, borderColor: isAdmin ? "#c4deff" : undefined }}
+                              style={{ color: isAdmin ? "var(--primary-blue)" : undefined, borderColor: isAdmin ? "var(--primary-border-soft)" : undefined }}
                               onClick={() => { setEditingMember(m); setShowEditModal(true); }}
                             >
                               Edit
@@ -2696,8 +2779,8 @@ export default function AdminPage() {
                             <button
                               className={`btn-icon${!isAdmin ? " disabled-btn" : ""}`}
                               style={{
-                                color: !isAdmin ? undefined : m.isProbationary ? "#d97706" : "#4b5563",
-                                borderColor: !isAdmin ? undefined : m.isProbationary ? "#fde68a" : "#d1d5db",
+                                color: !isAdmin ? undefined : m.isProbationary ? "var(--warning-yellow)" : "var(--text-sub)",
+                                borderColor: !isAdmin ? undefined : m.isProbationary ? "var(--pill-warning-border)" : "var(--border-color)",
                               }}
                               onClick={() => handleToggleProbation(m)}
                             >
@@ -2752,7 +2835,7 @@ export default function AdminPage() {
                             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                               <span style={{
                                 fontSize: 12,
-                                color: dept.pill === "warning" ? "#ef4444" : "#666",
+                                color: dept.pill === "warning" ? "var(--danger-red)" : "var(--text-sub)",
                                 fontWeight: dept.pill === "warning" ? 600 : 400,
                               }}>
                                 {dept.ratio}
@@ -2802,7 +2885,7 @@ export default function AdminPage() {
                 {loadingKpis ? (
                   <div className="loading-shimmer" style={{ width: "100%", height: 120 }} />
                 ) : kpis.length === 0 ? (
-                  <div style={{ padding: "24px 0", color: "#999", fontSize: 14 }}>
+                  <div style={{ padding: "24px 0", color: "var(--text-sub)", fontSize: 14 }}>
                     No KPI configuration exists yet. Add the default set to begin.
                   </div>
                 ) : (
@@ -2838,7 +2921,7 @@ export default function AdminPage() {
                   <div className="table-header">
                     <h2 className="table-title">
                       Departments{" "}
-                      <span style={{ fontSize: 14, fontWeight: 400, color: "#999" }}>
+                      <span style={{ fontSize: 14, fontWeight: 400, color: "var(--text-sub)" }}>
                         ({departments.length})
                       </span>
                     </h2>
@@ -2866,7 +2949,7 @@ export default function AdminPage() {
                         </div>
                       ))
                     ) : departments.length === 0 ? (
-                      <div style={{ padding: "24px 0", color: "#999", fontSize: 14 }}>
+                      <div style={{ padding: "24px 0", color: "var(--text-sub)", fontSize: 14 }}>
                         No departments yet. Add one to get started.
                       </div>
                     ) : (
@@ -2915,7 +2998,7 @@ export default function AdminPage() {
                   <div className="table-header">
                     <h2 className="table-title">
                       Sub-Departments{" "}
-                      <span style={{ fontSize: 14, fontWeight: 400, color: "#999" }}>
+                      <span style={{ fontSize: 14, fontWeight: 400, color: "var(--text-sub)" }}>
                         ({subDepartments.length})
                       </span>
                     </h2>
@@ -2943,7 +3026,7 @@ export default function AdminPage() {
                         </div>
                       ))
                     ) : subDepartments.length === 0 ? (
-                      <div style={{ padding: "24px 0", color: "#999", fontSize: 14 }}>
+                      <div style={{ padding: "24px 0", color: "var(--text-sub)", fontSize: 14 }}>
                         No sub-departments yet. Add one to get started.
                       </div>
                     ) : (
@@ -2997,7 +3080,7 @@ export default function AdminPage() {
                   <div className="table-header">
                     <h2 className="table-title">
                       All Announcements{" "}
-                      <span style={{ fontSize: 14, fontWeight: 400, color: "#999" }}>
+                      <span style={{ fontSize: 14, fontWeight: 400, color: "var(--text-sub)" }}>
                         ({announcements.length})
                       </span>
                     </h2>
@@ -3132,7 +3215,7 @@ export default function AdminPage() {
                   <div>
                     <h2 className="table-title">
                       Admin Activity Log{" "}
-                      <span style={{ fontSize: 14, fontWeight: 400, color: "#999" }}>
+                      <span style={{ fontSize: 14, fontWeight: 400, color: "var(--text-sub)" }}>
                         ({activityLogs.length})
                       </span>
                     </h2>
@@ -3145,7 +3228,7 @@ export default function AdminPage() {
                     className="filter-dropdown"
                     value={activityFilter}
                     onChange={(e) => setActivityFilter(e.target.value)}
-                    style={{ background: "white" }}
+                    style={{ background: "var(--card-bg)" }}
                   >
                     <option value="All">All Categories</option>
                     {activityCategories.map((c) => (
@@ -3186,7 +3269,7 @@ export default function AdminPage() {
                         </div>
 
                         {entries.map((log) => {
-                          const colors = ACTIVITY_CATEGORY_COLORS[log.category] ?? { bg: "#f3f4f6", fg: "#374151" };
+                          const colors = ACTIVITY_CATEGORY_COLORS[log.category] ?? { bg: "var(--tag-default-bg)", fg: "var(--tag-default-fg)" };
                           return (
                             <div key={log._id} style={{ display: "flex", gap: 14, padding: "12px 0", borderBottom: "1px solid var(--secondary-bg)" }}>
                               <div style={{ fontSize: 12, color: "var(--text-sub)", whiteSpace: "nowrap", width: 70, paddingTop: 3 }}>
@@ -3239,12 +3322,12 @@ export default function AdminPage() {
 // ─── Activity-log presentation helpers ────────────────────────────────────────
 
 const ACTIVITY_CATEGORY_COLORS: Record<string, { bg: string; fg: string }> = {
-  "Member Management":     { bg: "#dbeafe", fg: "#1e40af" },
-  "Department Management": { bg: "#d1fae5", fg: "#065f46" },
-  "Deadline Management":   { bg: "#fef3c7", fg: "#92400e" },
-  "KPI Configuration":     { bg: "#ede9fe", fg: "#5b21b6" },
-  "Announcements":         { bg: "#fce7f3", fg: "#9d174d" },
-  "Performance Records":   { bg: "#e0f2fe", fg: "#0369a1" },
+  "Member Management":     { bg: "var(--tag-blue-bg)", fg: "var(--tag-blue-fg)" },
+  "Department Management": { bg: "var(--tag-green-bg)", fg: "var(--tag-green-fg)" },
+  "Deadline Management":   { bg: "var(--tag-amber-bg)", fg: "var(--tag-amber-fg)" },
+  "KPI Configuration":     { bg: "var(--tag-violet-bg)", fg: "var(--tag-violet-fg)" },
+  "Announcements":         { bg: "var(--tag-pink-bg)", fg: "var(--tag-pink-fg)" },
+  "Performance Records":   { bg: "var(--tag-sky-bg)", fg: "var(--tag-sky-fg)" },
 };
 
 /** Segment a newest-first log list into day buckets: Today / Yesterday / date. */
