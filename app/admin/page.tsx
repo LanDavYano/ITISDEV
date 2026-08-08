@@ -1584,8 +1584,10 @@ export default function AdminPage() {
   const { filteredSubmissions, summaryCounts } = useMemo(() => {
     let filtered = submissions;
 
+    // The dropdown filters by office type (Front/Back Office), not by the
+    // department's own name — a member in "Talent Management" is Back Office.
     if (filterDept !== "All") {
-      filtered = filtered.filter((sub) => sub.member.department?.name === filterDept);
+      filtered = filtered.filter((sub) => sub.member.department?.officeType === filterDept);
     }
 
     if (filterStatus !== "All") {
@@ -1594,7 +1596,7 @@ export default function AdminPage() {
 
     const baseForSummary = filterDept === "All"
       ? submissions
-      : submissions.filter((sub) => sub.member.department?.name === filterDept);
+      : submissions.filter((sub) => sub.member.department?.officeType === filterDept);
 
     const counts = {
       submitted: baseForSummary.filter((s) => s.status === "Submitted").length,
